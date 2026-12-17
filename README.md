@@ -77,14 +77,6 @@ npm install --ignore-scripts
 - Символы вне поддерживаемого набора отображаются шрифтами устройства.
 - Визуальная подмена эмодзи выполняется через CSS и шрифт; сами тексты сообщений не переписываются.
 
-## Права на графику
-
-Код плагина распространяется под лицензией MIT, но это не относится к графике Apple. В [описании зависимости](https://cdn.jsdelivr.net/npm/emoji-datasource-apple@15.1.2/README.md) указано:
-
-> Apple images, Copyright © Apple Inc., are not licensed for commercial usage.
-
-Репозиторий не содержит шрифт или PNG-файлы Apple. Установка зависимости не предоставляет лицензию на изображения; проверьте условия использования в вашем случае.
-
 ## Исходный проект и лицензия
 
 - Оригинал: [BadWolfZXY/dsh-emoji-panel](https://github.com/BadWolfZXY/dsh-emoji-panel)

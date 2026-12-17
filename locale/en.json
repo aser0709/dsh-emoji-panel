@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Emoji panel",
-    "description": "Use the smiley beside the composer to search emoji, browse categories and recents, or insert meme captions. Switch between system and Apple Emoji in the picker, composer and chat. The choice is stored locally. Apple images © Apple Inc. The dependency does not license them for commercial use."
+    "description": "Use the smiley beside the composer to search emoji, browse categories and recents, or insert meme captions. Switch between system and Apple Emoji in the picker, composer and chat. The choice is stored locally."
   }
 }
