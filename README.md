@@ -2,7 +2,7 @@
 
 Русская версия [dsh-emoji-panel](https://github.com/BadWolfZXY/dsh-emoji-panel) с поиском эмодзи на русском и переключателем стиля. Английский и китайский языки интерфейса сохранены.
 
-![Панель эмодзи](screenshots/panel.png)
+![Панель эмодзи](screenshots/panel-ru.png)
 
 ## Установка
 
