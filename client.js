@@ -39,6 +39,8 @@ window.__ModuleLoader__.load({
     // ---------------------------------------------------------------- 文案
 
     const ZH = {
+      style: '表情样式', system: '系统', loading: '正在加载表情…',
+      fontError: '无法加载 Apple Emoji，已使用系统表情。点击 Apple Emoji 重试。',
       trigger: '表情',
       title: '表情',
       search: '搜索表情',
@@ -69,6 +71,8 @@ window.__ModuleLoader__.load({
     }
 
     const RU = {
+      style: 'Стиль эмодзи', system: 'Системные', loading: 'Загружаю эмодзи…',
+      fontError: 'Не удалось загрузить Apple Emoji. Включены системные. Нажмите Apple Emoji для повтора.',
       trigger: 'Вставить эмодзи',
       title: 'Эмодзи',
       search: 'Поиск эмодзи',
@@ -99,6 +103,8 @@ window.__ModuleLoader__.load({
     }
 
     const EN = {
+      style: 'Emoji style', system: 'System', loading: 'Loading emoji…',
+      fontError: 'Using system emoji. Select Apple Emoji to retry.',
       trigger: 'Emoji',
       title: 'Emoji',
       search: 'Search emoji',
@@ -132,6 +138,10 @@ window.__ModuleLoader__.load({
     // 只用宿主主题 token(--dsw-alias-*),明暗主题都跟着走;不带写死的品牌色/阴影。
 
     const CSS = [
+      '.emoji-panel-styles{display:flex;align-items:center;gap:3px;padding:6px 8px;border-bottom:1px solid var(--dsw-alias-border-l1);color:var(--dsw-alias-label-secondary);flex-wrap:wrap}',
+      '.emoji-panel-styles>span{margin-right:auto}',
+      '.emoji-panel-empty-status{padding:6px 10px 0;color:var(--dsw-alias-label-secondary)}',
+      '.emoji-panel-styles button:focus-visible{outline:2px solid var(--dsw-alias-brand-primary)}',
       '.emoji-panel-trigger{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;padding:0;border:none;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;line-height:1;transition:background .12s,color .12s}',
       '.emoji-panel-trigger:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
       '.emoji-panel-trigger[aria-expanded="true"]{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
@@ -172,7 +182,87 @@ window.__ModuleLoader__.load({
       '.emoji-panel-meme:focus-within .emoji-panel-meme-del{opacity:1}',
       '.emoji-panel-meme-del:focus-visible{opacity:1}',
       '.emoji-panel-meme-del:hover{color:var(--dsw-alias-state-error-primary);border-color:var(--dsw-alias-state-error-primary)}',
+      '.emoji-panel-root{max-width:100%;overflow-y:auto}',
+      '.emoji-panel-grid{min-height:54px}',
+      '@media(max-height:480px){.emoji-panel-tabs{flex-wrap:nowrap;overflow-x:auto}.emoji-panel-empty{flex-shrink:0}}',
     ].join('')
+
+    // Let the browser shape the original Unicode. Never replace React or Lexical text nodes.
+    const APPLE_CSS = `
+      :is([data-chat-flow-kind="assistant-step"], [data-message-bubble], [data-composer-input], .emoji-panel-cell, .emoji-panel-search input) {
+        --dsw-font-family: "DshPanelEmoji", var(--dsh-font-family-text, var(--dsh-font-family-text-default)), var(--dsh-font-family-text-default);
+        font-family: var(--dsw-font-family) !important;
+      }
+    `
+
+    function createStyleStore() {
+      const key = 'dsh-emoji-panel:style'
+      const listeners = new Set()
+      let state = 'system', face, disposed = false
+      const style = document.createElement('style')
+      style.setAttribute('data-plugin', STYLE_OWNER)
+      const publish = (next) => {
+        state = next
+        style.textContent = next === 'apple' ? APPLE_CSS : ''
+        listeners.forEach((notify) => notify())
+      }
+      const select = async (choice, persist = true) => {
+        if (persist) {
+          try { localStorage.setItem(key, choice) } catch { /* per-window only */ }
+        }
+        if (choice === 'system') return publish('system')
+        if (state === 'apple' || state === 'loading') return
+        publish('loading')
+        try {
+          face ??= new FontFace('DshPanelEmoji', 'url("/emoji-panel/apple-15.1.2-v1.ttf")')
+          await face.load()
+          if (disposed || state !== 'loading') return
+          document.fonts.add(face)
+          publish('apple')
+        } catch {
+          face = undefined
+          if (!disposed && state === 'loading') publish('error')
+        }
+      }
+      return {
+        select,
+        subscribe(notify) { listeners.add(notify); return () => listeners.delete(notify) },
+        snapshot: () => state,
+        mount() {
+          document.head.appendChild(style)
+          const sync = (event) => {
+            if (event && event.key !== key) return
+            let choice = 'apple'
+            try { if (localStorage.getItem(key) === 'system') choice = 'system' } catch { /* use default */ }
+            select(choice, false)
+          }
+          sync()
+          window.addEventListener('storage', sync)
+          return () => {
+            disposed = true
+            window.removeEventListener('storage', sync)
+            style.remove()
+            if (face) document.fonts.delete(face)
+            listeners.clear()
+          }
+        },
+      }
+    }
+
+    function StylePicker({ styles, t }) {
+      const state = React.useSyncExternalStore(styles.subscribe, styles.snapshot)
+      return h(React.Fragment, null,
+        h('div', { className: 'emoji-panel-styles', role: 'group', 'aria-label': t('style') },
+          h('span', null, t('style')),
+          ...['system', 'apple'].map((choice) => h('button', {
+            type: 'button', key: choice, className: 'emoji-panel-tab',
+            'aria-pressed': choice === (state === 'apple' || state === 'loading' ? 'apple' : 'system'),
+            onClick: () => styles.select(choice),
+          }, choice === 'apple' ? 'Apple Emoji' : t('system')))),
+        (state === 'loading' || state === 'error') && h('div', {
+          role: 'status', className: state === 'error' ? 'emoji-panel-notice' : 'emoji-panel-empty-status',
+        }, t(state === 'error' ? 'fontError' : 'loading')))
+    }
 
     // ---------------------------------------------------------------- 数据
     // 每行 = 「字符 + 空格分隔的关键词(中英混排)」,搜索匹配字符本身和关键词。
@@ -1170,6 +1260,7 @@ window.__ModuleLoader__.load({
             event.preventDefault()
           },
         },
+        h(StylePicker, { styles: props.styles, t }),
         h(
           'div',
           // 分类是一排互斥的切换按钮,不是 ARIA tabs(没有箭头键导航和 tab↔panel
@@ -1342,6 +1433,8 @@ window.__ModuleLoader__.load({
       if (!slots) return
 
       const store = createStore()
+      const styles = createStyleStore()
+      ctx.effect(styles.mount, 'emoji-panel: style preference')
       const EmojiButton = makeEmojiButton(store)
       // thunk 形式:locale 切换后投影重新取值,不用重注册。
       const label = () => pickDict(locale).trigger || EN.trigger
@@ -1359,6 +1452,7 @@ window.__ModuleLoader__.load({
           (slotProps) =>
             h(EmojiPanel, {
               store,
+              styles,
               locale,
               inputActions: slotProps.inputActions,
               useInput: slotProps.useInput,
