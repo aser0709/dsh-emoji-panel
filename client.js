@@ -2,7 +2,7 @@
  * dsh-emoji-panel — 输入框表情面板(Client 半边)。
  *
  * 注册两个会话作用域槽位:
- *   conversation.input.left     → 表情按钮(紧凑工具行里的图标按钮)
+ *   conversation.input.right    → 表情按钮(紧凑工具行里的图标按钮)
  *   conversation.input.overlay  → 浮层面板,render props 带 inputActions / useInput
  *
  * 面板结构:分类标签(含「最近」「自定义」)→ 常驻搜索框 → 内容网格。
@@ -147,7 +147,7 @@ window.__ModuleLoader__.load({
       '.emoji-panel-trigger[aria-expanded="true"]{color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent)}',
       // overlay 槽位渲染在 composer card 里,所以 absolute + bottom:100% 天然浮在输入框上方,
       // 不遮挡输入框、也不参与输入框的高度分配。
-      '.emoji-panel-root{position:absolute;bottom:calc(100% + 8px);left:0;z-index:2147481500;box-sizing:border-box;width:min(380px,92vw);height:380px;max-height:calc(100vh - 120px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:12px}',
+      '.emoji-panel-root{position:absolute;bottom:calc(100% + 8px);right:0;z-index:2147481500;box-sizing:border-box;width:min(380px,92vw);height:380px;max-height:calc(100vh - 120px);display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-overlay);color:var(--dsw-alias-label-primary);font-size:12px}',
       '.emoji-panel-tabs{flex:none;display:flex;flex-wrap:wrap;gap:2px;padding:6px 6px 2px}',
       '.emoji-panel-tab{flex:none;padding:5px 8px;border:none;border-radius:6px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:1.2;white-space:nowrap;cursor:pointer}',
       '.emoji-panel-tab:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}',
@@ -189,7 +189,9 @@ window.__ModuleLoader__.load({
 
     // Let the browser shape the original Unicode. Never replace React or Lexical text nodes.
     const APPLE_CSS = `
-      :is([data-chat-flow-kind="assistant-step"], [data-message-bubble], [data-composer-input], .emoji-panel-cell, .emoji-panel-search input) {
+      :is([data-chat-flow-kind="assistant-step"], [data-chat-flow-kind="turn-tail"], [data-turn-tail],
+          [data-chat-flow] [data-text-interaction-source], [data-message-bubble], [data-composer-input],
+          .emoji-panel-cell, .emoji-panel-search input) {
         --dsw-font-family: "DshPanelEmoji", var(--dsh-font-family-text, var(--dsh-font-family-text-default)), var(--dsh-font-family-text-default);
         font-family: var(--dsw-font-family) !important;
       }
@@ -1070,9 +1072,9 @@ window.__ModuleLoader__.load({
             /* 宿主没暴露 setDraft:放弃这一次,不影响面板 */
           }
         }
+        // Keep the picker open for repeated emoji clicks. Meme captions remain single-shot.
         if (recentKey) pushRecent(recentKey)
-        // 选完就收起面板:插入走后不再挡着输入框。
-        store.close()
+        else store.close()
         // 再把键盘焦点还给输入框:Host 的 insertText → replaceText 已经把 Lexical 选区
         // 落在插入内容之后(span-map 里写明 "The caret lands after the insertion"),
         // 差的只是焦点 —— 不 focus 的话光标看不见、接着打字的字符也进不去。
@@ -1439,9 +1441,9 @@ window.__ModuleLoader__.load({
       // thunk 形式:locale 切换后投影重新取值,不用重注册。
       const label = () => pickDict(locale).trigger || EN.trigger
 
-      slots.inject('conversation.input.left', () =>
+      slots.inject('conversation.input.right', () =>
         slots.register(
-          { name: 'conversation.input.left', id: 'emoji-panel', order: 6, label },
+          { name: 'conversation.input.right', id: 'emoji-panel', order: 100, label },
           () => h(EmojiButton, { locale }),
         ),
       )
