@@ -1,38 +1,52 @@
 {
   "format": 1,
   "title": {
-    "en": "dsh-emoji-panel",
-    "zh": "表情面板"
+    "en": "Emoji panel Plus",
+    "ru": "Панель эмодзи Plus"
+  },
+  "metadata": {
+    "categories": {
+      "ui": {
+        "title": {
+          "en": "User interface",
+          "ru": "Интерфейс"
+        }
+      }
+    }
   },
   "plugins": [
     {
-      "name": "dsh-emoji-panel",
+      "name": "dsh-emoji-panel-plus",
       "title": {
-        "en": "Emoji panel",
-        "zh": "表情面板"
+        "en": "Emoji panel Plus",
+        "ru": "Панель эмодзи Plus",
+        "zh": "表情面板 Plus"
       },
       "description": {
         "en": "Emoji picker for the DeepSeek Harness composer: category tabs, permanent search, recents, and your own meme library with captions the model can read.",
-        "zh": "输入框表情面板：分类标签 + 常驻搜索 + 最近使用 + 自定义表情库（导入图片并写一句含义）。"
+        "ru": "Панель эмодзи с поиском, недавними и библиотекой мемов.",
+        "zh": "输入框表情面板，带搜索、最近使用和自定义表情。"
       },
-      "icon": "icon.svg",
+      "icon": "https://raw.githubusercontent.com/aser0709/dsh-emoji-panel/main/icon.svg",
       "author": "BadWolfZXY",
-      "homepage": "https://github.com/BadWolfZXY/dsh-emoji-panel#readme",
+      "homepage": "https://github.com/aser0709/dsh-emoji-panel#readme",
       "repository": {
-        "url": "https://github.com/BadWolfZXY/dsh-emoji-panel"
+        "url": "https://github.com/aser0709/dsh-emoji-panel"
       },
       "metadata": {
         "category": "ui"
       },
       "versions": [
         {
-          "version": "1.0.0",
-          "publishTimestamp": 1794998046,
+          "version": "1.2.0",
+          "publishTimestamp": 1798579841,
           "source": {
-            "type": "npm"
+            "type": "git",
+            "url": "https://github.com/aser0709/dsh-emoji-panel",
+            "commit": "d067168f9e968c454a7969613c13b0bedf909ef6"
           },
           "engines": {
-            "dsh": ">=0.2.2-rc.1 <0.3.0"
+            "dsh": ">=0.2.2-rc.1 <0.3.0 || ^0.4.0-rc.2"
           }
         }
       ]
