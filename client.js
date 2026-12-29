@@ -7,7 +7,7 @@
  *
  * 面板结构:分类标签(含「最近」「自定义」)→ 常驻搜索框 → 内容网格。
  * 插图优先走宿主公开的 insertText(text, captureInsertion()),插在光标处且不覆盖草稿;
- * 拿不到这套 API、或 phase 冻结(模型正在输出)导致插入失败时,退回 setDraft 追加。
+ * 插入不可用时保留原始草稿,不使用会移除引用的 setDraft。
  *
  * 数据只落浏览器 localStorage(最近使用、自定义表情),不联网、不上传。
  * 自定义表情插入的是 `[表情: 含义]` 文本标记 —— 模型看见的是这句含义,不是像素。
@@ -52,6 +52,7 @@ window.__ModuleLoader__.load({
       importUrlPlaceholder: '粘贴图片网址',
       importFetch: '导入',
       importFailed: '导入失败,换个文件或网址再试',
+      insertFailed: '无法插入表情。请检查输入框并重试。',
       captionRequired: '给表情写一句含义,AI 才能看懂它',
       captionPlaceholder: '这个表情什么意思?例:狗头嘲讽',
       storageFull: '本地空间不足,删掉几个旧表情再试',
@@ -84,6 +85,7 @@ window.__ModuleLoader__.load({
       importUrlPlaceholder: 'Ссылка на изображение',
       importFetch: 'Загрузить',
       importFailed: 'Не удалось загрузить изображение. Попробуйте другой файл или ссылку.',
+      insertFailed: 'Не удалось вставить эмодзи. Проверьте поле ввода и повторите попытку.',
       captionRequired: 'Опишите смысл мема для модели',
       captionPlaceholder: 'Смысл мема, например: хитрый кот',
       storageFull: 'Нет места. Удалите несколько мемов и повторите попытку.',
@@ -116,6 +118,7 @@ window.__ModuleLoader__.load({
       importUrlPlaceholder: 'Paste an image URL',
       importFetch: 'Import',
       importFailed: 'Import failed — try another file or URL',
+      insertFailed: 'Could not insert emoji. Check the composer and try again.',
       captionRequired: 'Add a meaning so the model can understand it',
       captionPlaceholder: 'What does it mean? e.g. sarcastic dog',
       storageFull: 'Local storage is full — delete a few memes and retry',
@@ -991,10 +994,6 @@ window.__ModuleLoader__.load({
       const actions = props.inputActions
       const t = useTranslate(props.locale)
       const russian = pickDict(props.locale) === RU
-      // 草稿只能从宿主的 useInput 读:这个槽位的 props 没有 input,只有 hooks 派生的 useInput。
-      // 拿不到钩子(宿主侧改动)时兜底为 null,退化成「追加到末尾」。
-      const useLiveInput = typeof props.useInput === 'function' ? props.useInput : () => null
-      const inputState = useLiveInput((state) => state)
       const snapshot = useStore(store)
       const open = !!(snapshot && snapshot.open)
 
@@ -1006,6 +1005,7 @@ window.__ModuleLoader__.load({
       const [draftCaption, setDraftCaption] = React.useState('')
       const [urlInput, setUrlInput] = React.useState('')
       const [notice, setNotice] = React.useState('')
+      const [insertError, setInsertError] = React.useState(false)
       const [busy, setBusy] = React.useState(false)
 
       const rootRef = React.useRef(null)
@@ -1014,6 +1014,7 @@ window.__ModuleLoader__.load({
       // 每次打开重新读一遍本地库:别的标签页或上一轮会话的改动也能立刻看到
       React.useEffect(() => {
         if (!open) return
+        setInsertError(false)
         setRecent(readList(RECENT_KEY))
         setCustom(readList(CUSTOM_KEY))
       }, [open])
@@ -1053,7 +1054,7 @@ window.__ModuleLoader__.load({
       /**
        * 插入文本。
        * captureInsertion() 必须和 insertText() 同一轮调用,锚点才有效;插入成功不覆盖草稿,
-       * 也不清掉 quote chip。模型还在输出时 phase 冻结会失败,退回整段 setDraft 追加。
+       * 也不清掉 quote chip。编辑器拒绝插入时保留草稿和面板,提示用户重试。
        */
       const insert = (text, recentKey) => {
         let inserted = false
@@ -1065,23 +1066,18 @@ window.__ModuleLoader__.load({
           inserted = false
         }
         if (!inserted) {
-          const draft = inputState && typeof inputState.draft === 'string' ? inputState.draft : ''
-          try {
-            if (actions && typeof actions.setDraft === 'function') actions.setDraft(draft + text)
-          } catch (error) {
-            /* 宿主没暴露 setDraft:放弃这一次,不影响面板 */
-          }
+          setInsertError(true)
+          return
         }
+        setInsertError(false)
         // Keep the picker open for repeated emoji clicks. Meme captions remain single-shot.
         if (recentKey) pushRecent(recentKey)
         else store.close()
-        // 再把键盘焦点还给输入框:Host 的 insertText → replaceText 已经把 Lexical 选区
-        // 落在插入内容之后(span-map 里写明 "The caret lands after the insertion"),
-        // 差的只是焦点 —— 不 focus 的话光标看不见、接着打字的字符也进不去。
+        // The public session input facade restores the composer's saved selection.
         try {
-          if (actions && typeof actions.focus === 'function') actions.focus()
+          if (typeof props.restoreFocus === 'function') props.restoreFocus()
         } catch (error) {
-          /* 宿主没暴露 focus:焦点本来就在输入框时(按钮已 preventDefault)不受影响 */
+          // A disposed session or an unavailable optional service must not undo insertion.
         }
       }
 
@@ -1387,6 +1383,7 @@ window.__ModuleLoader__.load({
             )
           : null,
         notice ? h('div', { className: 'emoji-panel-notice' }, notice) : null,
+        insertError ? h('div', { className: 'emoji-panel-notice', role: 'alert' }, t('insertFailed')) : null,
         items.length === 0
           ? h('div', { className: 'emoji-panel-empty' }, emptyText)
           : h(
@@ -1457,7 +1454,11 @@ window.__ModuleLoader__.load({
               styles,
               locale,
               inputActions: slotProps.inputActions,
-              useInput: slotProps.useInput,
+              restoreFocus: () => {
+                const scope = ctx.get('sessions')?.scope(slotProps.sessionId)
+                const conversation = ctx.get('conversation')
+                if (scope && conversation) conversation.input.for(scope).focus()
+              },
             }),
         ),
       )
