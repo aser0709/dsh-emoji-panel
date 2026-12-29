@@ -3,4 +3,4 @@
 # `id` is only the patch row key and must stay stable across upgrades.
 - insert:
     - id: emoji-panel
-      name: dsh-emoji-panel
+      name: dsh-emoji-panel-plus

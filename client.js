@@ -1,5 +1,5 @@
 /**
- * dsh-emoji-panel — 输入框表情面板(Client 半边)。
+ * dsh-emoji-panel-plus — 输入框表情面板(Client 半边)。
  *
  * 注册两个会话作用域槽位:
  *   conversation.input.right    → 表情按钮(紧凑工具行里的图标按钮)
@@ -17,7 +17,7 @@
  * 不会污染宿主拼接多个插件源码时的全局词法作用域。
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-emoji-panel',
+  id: 'dsh-emoji-panel-plus',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -25,7 +25,7 @@ window.__ModuleLoader__.load({
     /** Client locale 命名空间;文案只从字典来,不散落在组件里。 */
     const NS = 'emoji-panel'
     /** <style> 归属标记:宿主会给无主 style 打上当前物化模块的名字,模块一变更就被连带删掉。 */
-    const STYLE_OWNER = 'dsh-emoji-panel'
+    const STYLE_OWNER = 'dsh-emoji-panel-plus'
     /** 触发按钮标记,panel 用它区分「点按钮关面板」和「点外部关面板」。 */
     const TRIGGER_ATTR = 'data-emoji-panel-trigger'
     /** 本地存储键:最近使用的 emoji 字符 / 自定义表情包。 */

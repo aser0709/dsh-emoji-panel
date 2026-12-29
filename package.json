@@ -1,8 +1,8 @@
 {
-  "name": "dsh-emoji-panel",
-  "version": "1.1.5",
+  "name": "dsh-emoji-panel-plus",
+  "version": "1.2.0",
   "scripts": {
-    "test": "node --check client.js && node --check index.js && node scripts/test-font.mjs"
+    "test": "node --check client.js && node --check index.js && node --check scripts/make-index.mjs && node scripts/test-identity.mjs && node scripts/test-font.mjs"
   },
   "dependencies": {
     "emoji-datasource-apple": "15.1.2"
@@ -45,7 +45,6 @@
     "cordis.patch.yml",
     "README.md",
     "LICENSE",
-    "index.json",
     "locale/*.json",
     "icon.svg"
   ],

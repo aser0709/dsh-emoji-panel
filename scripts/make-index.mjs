@@ -1,51 +1,56 @@
-/**
- * 生成自建索引 index.json(官方 format 1)。
- *
- * 不依赖 GitHub:发布后 jsDelivr 直接托管包里的文件,
- *   https://cdn.jsdelivr.net/npm/dsh-emoji-panel/index.json
- * 别人在「插件 → 发现 → 添加索引源」填这个地址就能搜到并一键安装。
- *
- * 用法(每次 publish 前跑一次,保证版本和时间戳对得上):
- *   node scripts/make-index.mjs
- */
+// Generate the Git-backed DSH index after the release commit exists.
+// Usage: node scripts/make-index.mjs <full 40-character release commit>
+// Commit and publish the resulting index separately from the release commit.
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
-const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-
-/** 发布时间取 package.json 的版本,用当前时间;重复跑会刷新时间戳。 */
-const publishTimestamp = Math.floor(Date.now() / 1000)
-
+const commit = process.argv[2]
+if (!/^[0-9a-f]{40}$/.test(commit || '') || process.argv.length !== 3) {
+  throw new Error('Provide exactly one full lowercase 40-character release commit SHA')
+}
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
+if (git('rev-parse', '--verify', `${commit}^{commit}`) !== commit) {
+  throw new Error('The supplied SHA must identify a commit, not a tag object')
+}
+const pkg = JSON.parse(git('show', `${commit}:package.json`))
+if (pkg.name !== 'dsh-emoji-panel-plus' || !pkg.version || !pkg.engines?.dsh) {
+  throw new Error('Release commit has unexpected package name, version or DSH requirement')
+}
+const url = pkg.repository.url.replace(/^git\+/, '').replace(/\.git$/, '')
+if (url !== 'https://github.com/aser0709/dsh-emoji-panel') {
+  throw new Error('Unexpected repository URL in release commit')
+}
+const publishTimestamp = Number(git('show', '-s', '--format=%ct', commit))
+if (!Number.isSafeInteger(publishTimestamp) || publishTimestamp <= 0) {
+  throw new Error('Invalid release commit timestamp')
+}
+const out = join(root, 'index.json')
+const previous = JSON.parse(readFileSync(out, 'utf8'))
+const entry = previous.plugins?.find((plugin) => plugin.name === pkg.name)
+const versions = entry?.versions || []
+const existing = versions.find((version) => version.version === pkg.version)
+if (existing && (existing.source?.type !== 'git' || existing.source.commit !== commit || existing.source.url !== url)) {
+  throw new Error(`Version ${pkg.version} already points to a different source`)
+}
+const current = { version: pkg.version, publishTimestamp, source: { type: 'git', url, commit }, engines: { dsh: pkg.engines.dsh } }
 const index = {
   format: 1,
-  title: { en: 'dsh-emoji-panel', zh: '表情面板' },
-  plugins: [
-    {
-      name: pkg.name,
-      title: { en: 'Emoji panel', zh: '表情面板' },
-      description: {
-        en: pkg.description,
-        zh: '输入框表情面板：分类标签 + 常驻搜索 + 最近使用 + 自定义表情库（导入图片并写一句含义）。',
-      },
-      icon: 'icon.svg',
-      author: pkg.author,
-      homepage: pkg.homepage,
-      repository: { url: pkg.repository.url.replace(/^git\+/, '').replace(/\.git$/, '') },
-      metadata: { category: 'ui' },
-      versions: [
-        {
-          version: pkg.version,
-          publishTimestamp,
-          source: { type: 'npm' },
-          engines: { dsh: pkg.engines.dsh },
-        },
-      ],
-    },
-  ],
+  title: { en: 'Emoji panel Plus', ru: 'Панель эмодзи Plus' },
+  metadata: { categories: { ui: { title: { en: 'User interface', ru: 'Интерфейс' } } } },
+  plugins: [{
+    name: pkg.name,
+    title: { en: 'Emoji panel Plus', ru: 'Панель эмодзи Plus', zh: '表情面板 Plus' },
+    description: { en: pkg.description, ru: 'Панель эмодзи с поиском, недавними и библиотекой мемов.', zh: '输入框表情面板，带搜索、最近使用和自定义表情。' },
+    icon: 'https://raw.githubusercontent.com/aser0709/dsh-emoji-panel/main/icon.svg',
+    author: pkg.author,
+    homepage: pkg.homepage,
+    repository: { url },
+    metadata: { category: 'ui' },
+    versions: [current, ...versions.filter((version) => version.version !== pkg.version)],
+  }],
 }
-
-const out = join(root, 'index.json')
 writeFileSync(out, JSON.stringify(index, null, 2) + '\n', 'utf8')
-console.log('wrote', out, 'version', pkg.version, 'timestamp', publishTimestamp)
+console.log(`Updated index: ${pkg.name} ${pkg.version} at ${commit}`)
